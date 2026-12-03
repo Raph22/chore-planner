@@ -2,18 +2,18 @@
   "config": {
     "step": {
       "user": {
-        "title": "Configurer les tâches ménagères",
-        "description": "Ceci va configurer l'intégration pour la gestion des tâches ménagères."
+        "title": "Configurer Chore Planner",
+        "description": "Configurez Chore Planner pour gérer vos tâches ménagères."
       }
     },
     "abort": {
-      "already_configured": "Les tâches ménagères sont déjà configurées."
+      "already_configured": "Chore Planner est déjà configuré."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Options des tâches ménagères",
+        "title": "Options de Chore Planner",
         "data": {
           "default_assignment_strategy": "Stratégie d'attribution par défaut",
           "default_priority": "Priorité par défaut"
@@ -212,13 +212,13 @@
       "mark_done": { "name": "Marquer comme fait" }
     },
     "calendar": {
-      "housework": { "name": "Tâches ménagères" }
+      "chore_planner": { "name": "Calendrier" }
     }
   },
   "exceptions": {
     "no_target": { "message": "Aucune entité cible spécifiée." },
     "task_not_found": { "message": "Tâche introuvable pour l'entité spécifiée." },
-    "integration_not_found": { "message": "Intégration Housework introuvable." },
+    "integration_not_found": { "message": "Intégration Chore Planner introuvable." },
     "days_of_week_required": { "message": "Sélectionnez au moins un jour de la semaine pour cette fréquence." },
     "assignee_not_allowed": { "message": "La personne sélectionnée n'est pas configurée pour cette tâche." },
     "invalid_task_configuration": { "message": "La configuration de la tâche « {title} » est invalide. Vérifiez sa fréquence et son échéance." }

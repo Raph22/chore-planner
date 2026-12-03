@@ -1,17 +1,28 @@
-"""Button platform for the Housework integration."""
+"""Select platform for the Chore Planner integration."""
 
 from __future__ import annotations
 
-from homeassistant.components.button import ButtonEntity
+import logging
+
+from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .actions import async_complete_task
-from .coordinator import SUBENTRY_TYPE_TASK, HouseworkCoordinator
+from .coordinator import SUBENTRY_TYPE_TASK, ChorePlannerCoordinator
 from .entity import task_device_info
 from .models import Task
+
+_LOGGER = logging.getLogger(__name__)
+
+PRIORITY_OPTIONS = ["1", "2", "3", "4"]
+PRIORITY_LABELS = {
+    "1": "P1",
+    "2": "P2",
+    "3": "P3",
+    "4": "P4",
+}
 
 
 async def async_setup_entry(
@@ -19,7 +30,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up Housework buttons from a config entry."""
+    """Set up Chore Planner select entities from a config entry."""
     coordinator = entry.runtime_data.coordinator
 
     known_task_ids: set[str] = set()
@@ -34,7 +45,7 @@ async def async_setup_entry(
             if task_id not in known_task_ids:
                 known_task_ids.add(task_id)
                 async_add_entities(
-                    [HouseworkMarkDoneButton(coordinator, task)],
+                    [ChorePlannerPrioritySelect(coordinator, task, entry)],
                     config_subentry_id=task_id,
                 )
 
@@ -45,25 +56,32 @@ async def async_setup_entry(
         if coordinator.data and task_id in coordinator.data:
             known_task_ids.add(task_id)
             async_add_entities(
-                [HouseworkMarkDoneButton(coordinator, coordinator.data[task_id])],
+                [ChorePlannerPrioritySelect(coordinator, coordinator.data[task_id], entry)],
                 config_subentry_id=task_id,
             )
 
     entry.async_on_unload(coordinator.async_add_listener(_async_add_new_entities))
 
 
-class HouseworkMarkDoneButton(CoordinatorEntity[HouseworkCoordinator], ButtonEntity):
-    """Button to mark a housework task as done."""
+class ChorePlannerPrioritySelect(CoordinatorEntity[ChorePlannerCoordinator], SelectEntity):
+    """Select entity to view and change task priority."""
 
     _attr_has_entity_name = True
-    _attr_translation_key = "mark_done"
-    _attr_icon = "mdi:check-circle-outline"
+    _attr_translation_key = "priority"
+    _attr_icon = "mdi:flag"
+    _attr_options = PRIORITY_OPTIONS
 
-    def __init__(self, coordinator: HouseworkCoordinator, task: Task) -> None:
-        """Initialize the button."""
+    def __init__(
+        self,
+        coordinator: ChorePlannerCoordinator,
+        task: Task,
+        entry: ConfigEntry,
+    ) -> None:
+        """Initialize the select entity."""
         super().__init__(coordinator, context=task.id)
         self._task_id = task.id
-        self._attr_unique_id = f"housework_{task.id}_mark_done"
+        self._entry = entry
+        self._attr_unique_id = f"chore_planner_{task.id}_priority"
         self._attr_device_info = task_device_info(task)
 
     @property
@@ -76,15 +94,28 @@ class HouseworkMarkDoneButton(CoordinatorEntity[HouseworkCoordinator], ButtonEnt
     def available(self) -> bool:
         return super().available and self._task is not None
 
-    async def async_press(self) -> None:
-        """Handle button press — complete the task."""
+    @property
+    def current_option(self) -> str | None:
+        task = self._task
+        if task is None:
+            return None
+        return str(task.priority)
+
+    async def async_select_option(self, option: str) -> None:
+        """Handle priority change from the UI."""
         task = self._task
         if task is None:
             return
 
-        await async_complete_task(
-            self.hass,
-            task,
-            self.coordinator.store,
-            self.coordinator,
-        )
+        new_priority = int(option)
+
+        # Update subentry data
+        subentry = self._entry.subentries.get(self._task_id)
+        if subentry is None:
+            return
+
+        new_data = dict(subentry.data)
+        new_data["priority"] = new_priority
+        self.hass.config_entries.async_update_subentry(self._entry, subentry, data=new_data)
+        await self.coordinator.async_request_refresh()
+        _LOGGER.info("Changed priority of %s to P%s", task.title, new_priority)

@@ -1,0 +1,11 @@
+{
+  "domain": "chore_planner",
+  "name": "Chore Planner",
+  "codeowners": ["@Raph22"],
+  "config_flow": true,
+  "documentation": "https://github.com/Raph22/chore-planner",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/Raph22/chore-planner/issues",
+  "single_config_entry": true,
+  "version": "0.5.0"
+}

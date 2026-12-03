@@ -1,4 +1,4 @@
-"""Diagnostics support for the Housework integration."""
+"""Diagnostics support for the Chore Planner integration."""
 
 from __future__ import annotations
 

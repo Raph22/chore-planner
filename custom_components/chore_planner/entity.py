@@ -1,4 +1,4 @@
-"""Shared entity helpers for the Housework integration."""
+"""Shared entity helpers for the Chore Planner integration."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ def task_device_info(task: Task, suggested_area: str | None = None) -> DeviceInf
         identifiers={(DOMAIN, task.id)},
         name=task.title,
         entry_type=DeviceEntryType.SERVICE,
-        manufacturer="Housework",
+        manufacturer="Chore Planner",
     )
     if suggested_area:
         info["suggested_area"] = suggested_area
@@ -33,10 +33,10 @@ def task_device_info(task: Task, suggested_area: str | None = None) -> DeviceInf
 
 
 def hub_device_info() -> DeviceInfo:
-    """Return DeviceInfo for the global Housework hub."""
+    """Return DeviceInfo for the global Chore Planner hub."""
     return DeviceInfo(
-        identifiers={(DOMAIN, "housework_hub")},
-        name="Housework",
+        identifiers={(DOMAIN, "chore_planner_hub")},
+        name="Chore Planner",
         entry_type=DeviceEntryType.SERVICE,
-        manufacturer="Housework",
+        manufacturer="Chore Planner",
     )

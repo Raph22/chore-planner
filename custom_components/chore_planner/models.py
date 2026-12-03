@@ -1,4 +1,4 @@
-"""Data models for the Housework integration."""
+"""Data models for the Chore Planner integration."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ def _now_iso() -> str:
 
 @dataclass
 class Task:
-    """A housework task (merged from subentry config + runtime state)."""
+    """A chore (merged from subentry config + runtime state)."""
 
     id: str = ""
     title: str = ""
@@ -47,9 +47,10 @@ class Task:
     assignment_strategy: str = DEFAULT_ASSIGNMENT_STRATEGY
     current_assignee: str | None = None
 
-    # State (runtime, stored in HouseworkStore)
+    # State (runtime, stored in ChorePlannerStore)
     last_completed: str | None = None
     next_due: str | None = None
+    snoozed_from: str | None = None  # The scheduled date of a snoozed fixed occurrence.
     created_at: str = ""
 
     # Metadata
@@ -85,6 +86,7 @@ class Task:
             current_assignee=state.get("current_assignee"),
             last_completed=state.get("last_completed"),
             next_due=state.get("next_due"),
+            snoozed_from=state.get("snoozed_from"),
             created_at=state.get("created_at", _now_iso()),
             icon=subentry_data.get("icon", DEFAULT_ICON),
         )

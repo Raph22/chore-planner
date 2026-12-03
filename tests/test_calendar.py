@@ -8,11 +8,11 @@ from homeassistant.components.calendar import CalendarEvent
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.housework.calendar import HouseworkCalendar
-from custom_components.housework.const import DOMAIN, FrequencyType
-from custom_components.housework.coordinator import HouseworkCoordinator
-from custom_components.housework.models import Task
-from custom_components.housework.store import HouseworkStore
+from custom_components.chore_planner.calendar import ChorePlannerCalendar
+from custom_components.chore_planner.const import DOMAIN, FrequencyType, SchedulingMode
+from custom_components.chore_planner.coordinator import ChorePlannerCoordinator
+from custom_components.chore_planner.models import Task
+from custom_components.chore_planner.store import ChorePlannerStore
 
 PARIS = ZoneInfo("Europe/Paris")
 
@@ -23,13 +23,13 @@ async def local_timezone(hass: HomeAssistant) -> None:
     await hass.config.async_set_time_zone("Europe/Paris")
 
 
-def make_calendar(hass: HomeAssistant, *tasks: Task) -> HouseworkCalendar:
+def make_calendar(hass: HomeAssistant, *tasks: Task) -> ChorePlannerCalendar:
     """Build a real coordinator-backed calendar without loading other platforms."""
     entry = MockConfigEntry(domain=DOMAIN)
     entry.add_to_hass(hass)
-    coordinator = HouseworkCoordinator(hass, HouseworkStore(hass), entry)
+    coordinator = ChorePlannerCoordinator(hass, ChorePlannerStore(hass), entry)
     coordinator.async_set_updated_data({task.id: task for task in tasks})
-    calendar = HouseworkCalendar(coordinator)
+    calendar = ChorePlannerCalendar(coordinator)
     calendar.hass = hass
     return calendar
 
@@ -44,6 +44,35 @@ async def test_range_end_is_exclusive(hass: HomeAssistant) -> None:
         hass, datetime(2026, 10, 13, tzinfo=PARIS), datetime(2026, 10, 14, tzinfo=PARIS)
     )
     assert [event.start for event in events] == [date(2026, 10, 13)]
+
+
+@pytest.mark.parametrize(
+    ("range_start", "expected"),
+    [
+        (datetime(2026, 10, 19, tzinfo=PARIS), [date(2026, 11, 3), date(2026, 11, 9)]),
+        (datetime(2026, 11, 4, tzinfo=PARIS), [date(2026, 11, 9)]),
+    ],
+)
+async def test_fixed_snooze_moves_only_the_current_calendar_occurrence(
+    hass: HomeAssistant, range_start: datetime, expected: list[date]
+) -> None:
+    calendar = make_calendar(
+        hass,
+        Task(
+            id="bins",
+            title="Bins",
+            frequency_type=FrequencyType.WEEKLY,
+            scheduling_mode=SchedulingMode.FIXED,
+            next_due="2026-11-03",
+            snoozed_from="2026-10-19",
+        ),
+    )
+
+    events = await calendar.async_get_events(
+        hass, range_start, datetime(2026, 11, 16, tzinfo=PARIS)
+    )
+
+    assert [event.start for event in events] == expected
 
 
 async def test_range_uses_home_assistant_timezone(hass: HomeAssistant) -> None:

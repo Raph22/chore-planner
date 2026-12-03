@@ -6,11 +6,11 @@ from homeassistant.components.diagnostics import REDACTED
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.housework import HouseworkRuntimeData
-from custom_components.housework.const import DOMAIN
-from custom_components.housework.coordinator import HouseworkCoordinator
-from custom_components.housework.diagnostics import async_get_config_entry_diagnostics
-from custom_components.housework.store import HouseworkStore
+from custom_components.chore_planner import ChorePlannerRuntimeData
+from custom_components.chore_planner.const import DOMAIN
+from custom_components.chore_planner.coordinator import ChorePlannerCoordinator
+from custom_components.chore_planner.diagnostics import async_get_config_entry_diagnostics
+from custom_components.chore_planner.store import ChorePlannerStore
 
 
 async def test_diagnostics_redact_person_ids_in_count_keys(hass: HomeAssistant) -> None:
@@ -32,7 +32,7 @@ async def test_diagnostics_redact_person_ids_in_count_keys(hass: HomeAssistant) 
         ],
     )
     entry.add_to_hass(hass)
-    store = HouseworkStore(hass)
+    store = ChorePlannerStore(hass)
     await store.async_update_assignment_state(
         "task",
         {
@@ -43,7 +43,7 @@ async def test_diagnostics_redact_person_ids_in_count_keys(hass: HomeAssistant) 
     await store.async_update_runtime_state(
         "task", {"current_assignee": "person.bob", "next_due": "2026-10-13"}
     )
-    entry.runtime_data = HouseworkRuntimeData(store, HouseworkCoordinator(hass, store, entry))
+    entry.runtime_data = ChorePlannerRuntimeData(store, ChorePlannerCoordinator(hass, store, entry))
     result = await async_get_config_entry_diagnostics(hass, entry)
     encoded = json.dumps(result)
     assert "person.alice" not in encoded

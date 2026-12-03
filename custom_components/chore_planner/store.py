@@ -1,4 +1,4 @@
-"""Storage layer for the Housework integration (runtime state only).
+"""Storage layer for the Chore Planner integration (runtime state only).
 
 Task definitions are stored in config subentries. This store holds:
 - Runtime state per task (last_completed, next_due, current_assignee)
@@ -20,8 +20,8 @@ from .models import CompletionRecord
 _LOGGER = logging.getLogger(__name__)
 
 
-class HouseworkStore:
-    """Manage persistent runtime state for housework tasks."""
+class ChorePlannerStore:
+    """Manage persistent runtime state for chores."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Initialize the store."""

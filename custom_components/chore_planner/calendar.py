@@ -1,4 +1,4 @@
-"""Calendar platform for the Housework integration."""
+"""Calendar platform for the Chore Planner integration."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .const import FrequencyType
-from .coordinator import HouseworkCoordinator
+from .coordinator import ChorePlannerCoordinator
 from .entity import hub_device_info
 from .models import Task
 from .scheduling import advance_one_period, fast_forward_to
@@ -27,23 +27,23 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up Housework calendar from a config entry."""
+    """Set up Chore Planner calendar from a config entry."""
     coordinator = entry.runtime_data.coordinator
 
-    async_add_entities([HouseworkCalendar(coordinator)])
+    async_add_entities([ChorePlannerCalendar(coordinator)])
 
 
-class HouseworkCalendar(CoordinatorEntity[HouseworkCoordinator], CalendarEntity):
-    """Calendar entity showing all housework tasks."""
+class ChorePlannerCalendar(CoordinatorEntity[ChorePlannerCoordinator], CalendarEntity):
+    """Calendar entity showing all chores."""
 
     _attr_has_entity_name = True
-    _attr_translation_key = "housework"
+    _attr_translation_key = "chore_planner"
     _attr_icon = "mdi:broom"
 
-    def __init__(self, coordinator: HouseworkCoordinator) -> None:
+    def __init__(self, coordinator: ChorePlannerCoordinator) -> None:
         """Initialize the calendar."""
         super().__init__(coordinator)
-        self._attr_unique_id = "housework_calendar"
+        self._attr_unique_id = "chore_planner_calendar"
         self._attr_device_info = hub_device_info()
 
     @property
@@ -87,15 +87,20 @@ class HouseworkCalendar(CoordinatorEntity[HouseworkCoordinator], CalendarEntity)
                     or task.frequency_value <= 0
                 ):
                     raise ValueError("frequency_value must be a positive integer")
-                due = date.fromisoformat(task.next_due)
+                current_due = date.fromisoformat(task.next_due)
+                scheduled_due = (
+                    date.fromisoformat(task.snoozed_from) if task.snoozed_from else current_due
+                )
                 # Fast-forward past dates far before the range.
-                if due < range_start and task.frequency_type != FrequencyType.ONCE:
-                    due = fast_forward_to(due, task, range_start)
+                if current_due < range_start and task.frequency_type != FrequencyType.ONCE:
+                    if task.snoozed_from:
+                        scheduled_due = advance_one_period(scheduled_due, task)
+                    current_due = fast_forward_to(scheduled_due, task, range_start)
+                    scheduled_due = current_due
             except (ValueError, TypeError, OverflowError) as err:
                 _LOGGER.warning("Cannot project calendar for task %s: %s", task.id, err)
                 continue
 
-            current_due = due
             while current_due <= range_end:
                 try:
                     event = _task_to_event(task, current_due, hass)
@@ -108,7 +113,12 @@ class HouseworkCalendar(CoordinatorEntity[HouseworkCoordinator], CalendarEntity)
                 if task.frequency_type == FrequencyType.ONCE or current_due >= range_end:
                     break
                 try:
-                    current_due = advance_one_period(current_due, task)
+                    scheduled_due = advance_one_period(scheduled_due, task)
+                    if scheduled_due <= current_due:
+                        # The snoozed occurrence can overlap later dates on the fixed schedule.
+                        scheduled_due = fast_forward_to(
+                            scheduled_due, task, current_due + timedelta(days=1)
+                        )
                 except (ValueError, TypeError, OverflowError) as err:
                     _LOGGER.warning(
                         "Cannot project calendar after %s for task %s: %s",
@@ -117,6 +127,7 @@ class HouseworkCalendar(CoordinatorEntity[HouseworkCoordinator], CalendarEntity)
                         err,
                     )
                     break
+                current_due = scheduled_due
 
         events.sort(key=lambda e: e.start)
         return events

@@ -1,4 +1,4 @@
-"""DataUpdateCoordinator for the Housework integration."""
+"""DataUpdateCoordinator for the Chore Planner integration."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from .const import DOMAIN, SCHEDULING_FIELDS, FrequencyType
 from .models import Task
 from .scheduling import calculate_initial_due, calculate_next_due
-from .store import HouseworkStore
+from .store import ChorePlannerStore
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -23,7 +23,12 @@ SUBENTRY_TYPE_TASK = "task"
 
 def _scheduling_signature(data: dict) -> dict:
     """Extract scheduling-relevant fields for change detection."""
-    return {k: data.get(k) for k in SCHEDULING_FIELDS}
+    signature = {key: data.get(key) for key in SCHEDULING_FIELDS}
+    # Actions and forms can represent the same weekday selection differently.
+    signature["frequency_days_of_week"] = sorted(
+        int(day) for day in (signature["frequency_days_of_week"] or [])
+    )
+    return signature
 
 
 def _resolve_reconfigured_next_due(
@@ -51,7 +56,7 @@ def _resolve_reconfigured_next_due(
     return next_due.isoformat() if next_due else None
 
 
-class HouseworkCoordinator(DataUpdateCoordinator[dict[str, Task]]):
+class ChorePlannerCoordinator(DataUpdateCoordinator[dict[str, Task]]):
     """Coordinator that merges subentry config + runtime state into Task objects."""
 
     config_entry: ConfigEntry
@@ -59,7 +64,7 @@ class HouseworkCoordinator(DataUpdateCoordinator[dict[str, Task]]):
     def __init__(
         self,
         hass: HomeAssistant,
-        store: HouseworkStore,
+        store: ChorePlannerStore,
         config_entry: ConfigEntry,
     ) -> None:
         """Initialize the coordinator."""
@@ -114,7 +119,7 @@ class HouseworkCoordinator(DataUpdateCoordinator[dict[str, Task]]):
 
             else:
                 # Reconcile: check if scheduling fields changed since last update
-                old_sig = runtime.get("scheduling_signature", {})
+                old_sig = _scheduling_signature(runtime.get("scheduling_signature", {}))
                 new_sig = _scheduling_signature(data)
                 updates = {}
 
@@ -124,6 +129,7 @@ class HouseworkCoordinator(DataUpdateCoordinator[dict[str, Task]]):
                         runtime_state=runtime,
                         previous_signature=old_sig,
                     )
+                    updates["snoozed_from"] = None
                     updates["scheduling_signature"] = new_sig
 
                 # Reconcile assignee

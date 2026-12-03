@@ -1,8 +1,8 @@
-"""Constants for the Housework integration."""
+"""Constants for the Chore Planner integration."""
 
 from enum import StrEnum
 
-DOMAIN = "housework"
+DOMAIN = "chore_planner"
 
 STORAGE_KEY = DOMAIN
 STORAGE_VERSION = 1
