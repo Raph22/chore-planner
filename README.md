@@ -1,4 +1,4 @@
-# Housework
+# Chore Planner
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge)](https://github.com/hacs/integration)
 
@@ -6,9 +6,9 @@ A Home Assistant custom integration for managing household chores and recurring 
 
 Assign tasks to household members, track completions, and automate reminders — all from within Home Assistant using standard dashboard cards and automations.
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Raph22&repository=housework-management&category=integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Raph22&repository=chore-planner&category=integration)
 
-[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=housework)
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=chore_planner)
 
 ## Features
 
@@ -33,26 +33,26 @@ new installation.
 ### HACS (recommended)
 
 1. Add this repository as a custom repository in HACS
-2. Install "Housework"
+2. Install "Chore Planner"
 3. Restart Home Assistant
-4. Go to **Settings > Integrations > Add Integration > Housework**
+4. Go to **Settings > Integrations > Add Integration > Chore Planner**
 
 ### Manual
 
-1. Copy `custom_components/housework/` to your Home Assistant `config/custom_components/` directory
+1. Copy `custom_components/chore_planner/` to your Home Assistant `config/custom_components/` directory
 2. Restart Home Assistant
-3. Go to **Settings > Integrations > Add Integration > Housework**
+3. Go to **Settings > Integrations > Add Integration > Chore Planner**
 
 ## Usage
 
 ### Creating tasks
 
-Create tasks from the UI: **Settings > Integrations > Housework > Add task**. This opens a form with all configuration options.
+Create tasks from the UI: **Settings > Integrations > Chore Planner > Add task**. This opens a form with all configuration options.
 
 You can also create tasks from automations or Developer Tools via services:
 
 ```yaml
-service: housework.add_task
+service: chore_planner.add_task
 data:
   title: "Clean bathroom"
   frequency_type: weekly
@@ -78,11 +78,12 @@ data:
 
 - **Rolling** (default): next due date is calculated from when the task was last completed. If you complete a biweekly task 3 days late, the next occurrence is 2 weeks from now.
 - **Fixed**: the next due date follows the original cadence. If a biweekly task was due Monday and you complete it Wednesday, its next date remains two weeks after the original Monday. Completing or skipping an overdue occurrence advances to the next date after today.
+  Snoozing moves the current occurrence and keeps the original cadence for future occurrences.
 
 ### Completing tasks
 
 ```yaml
-service: housework.complete_task
+service: chore_planner.complete_task
 target:
   entity_id: binary_sensor.clean_bathroom_due
 data:
@@ -94,12 +95,12 @@ Use the IDs shown in your Home Assistant instance in the examples below. Replace
 `notify.mobile_app_your_phone` with your phone's actual notification action.
 
 Targets can also be task devices, areas or native labels. Each task is processed
-once even when several of its entities match. Non-Housework entities reached
-through an area or label are ignored; explicitly targeting an invalid entity
-rejects the action before any task is changed.
+once even when several of its entities match. Area and label targets ignore
+entities from other integrations. An explicitly targeted invalid entity rejects
+the action before any task changes.
 
 ```yaml
-action: housework.complete_task
+action: chore_planner.complete_task
 target:
   label_id: weekly_chores
 ```
@@ -108,14 +109,14 @@ target:
 
 | Service | Description |
 |---------|-------------|
-| `housework.add_task` | Create a new task |
-| `housework.complete_task` | Mark task as done, advance schedule, rotate assignee |
-| `housework.skip_task` | Skip current occurrence, advance to next |
-| `housework.snooze_task` | Postpone to a specific date |
-| `housework.reassign_task` | Change the current assignee |
-| `housework.update_task` | Modify task properties (title, priority, icon, etc.) |
-| `housework.remove_task` | Delete a task |
-| `housework.reopen_task` | Set a new due date on a completed task |
+| `chore_planner.add_task` | Create a new task |
+| `chore_planner.complete_task` | Mark task as done, advance schedule, rotate assignee |
+| `chore_planner.skip_task` | Skip current occurrence, advance to next |
+| `chore_planner.snooze_task` | Postpone to a specific date |
+| `chore_planner.reassign_task` | Change the current assignee |
+| `chore_planner.update_task` | Modify task properties (title, priority, icon, etc.) |
+| `chore_planner.remove_task` | Delete a task |
+| `chore_planner.reopen_task` | Set a new due date on a completed task |
 
 ## Entities
 
@@ -132,19 +133,19 @@ The binary sensor also exposes attributes for templates: `task_id`, `title`, `pr
 
 Use HA's native labels (Settings > Labels) to categorize tasks — assign labels to task devices or entities for targeting in automations.
 
-### Global entities (Housework hub device)
+### Global entities (Chore Planner hub device)
 
-- `calendar.housework_housework` — all tasks as events, including projected future occurrences (the generated ID can vary with language or renaming)
-- `sensor.housework_tasks_due_today` — count of tasks due today (with task list in attributes)
-- `sensor.housework_overdue_tasks` — count of overdue tasks (with details in attributes)
+- `calendar.chore_planner_calendar` — all tasks as events, including projected future occurrences (the generated ID can vary with language or renaming)
+- `sensor.chore_planner_tasks_due_today` — count of tasks due today (with task list in attributes)
+- `sensor.chore_planner_overdue_tasks` — count of overdue tasks (with details in attributes)
 
 ## Events
 
 Use these in automations to trigger notifications or other actions:
 
-- `housework_task_completed` — `task_id`, `title`, `completed_by`, `next_due`
-- `housework_task_skipped` — `task_id`, `title`, `next_due`
-- `housework_task_snoozed` — `task_id`, `title`, `snooze_until`
+- `chore_planner_task_completed` — `task_id`, `title`, `completed_by`, `next_due`
+- `chore_planner_task_skipped` — `task_id`, `title`, `next_due`
+- `chore_planner_task_snoozed` — `task_id`, `title`, `snooze_until`
 
 ## Automation examples
 
@@ -176,7 +177,7 @@ automation:
       - platform: tag
         tag_id: my-bathroom-nfc-tag
     action:
-      - service: housework.complete_task
+      - service: chore_planner.complete_task
         target:
           entity_id: binary_sensor.clean_bathroom_due
         data:
@@ -193,27 +194,27 @@ automation:
         at: "09:00:00"
     condition:
       - condition: numeric_state
-        entity_id: sensor.housework_overdue_tasks
+        entity_id: sensor.chore_planner_overdue_tasks
         above: 0
     action:
       - service: notify.mobile_app_your_phone
         data:
           title: "Overdue chores"
           message: >
-            {{ states('sensor.housework_overdue_tasks') }} overdue:
-            {{ state_attr('sensor.housework_overdue_tasks', 'tasks') | join(', ') }}
+            {{ states('sensor.chore_planner_overdue_tasks') }} overdue:
+            {{ state_attr('sensor.chore_planner_overdue_tasks', 'tasks') | join(', ') }}
 ```
 
 ## Options
 
-Go to **Settings > Integrations > Housework > Configure** to set:
+Go to **Settings > Integrations > Chore Planner > Configure** to set:
 
 - **Default assignment strategy** — used when creating tasks without specifying one
 - **Default priority** — used when creating tasks without specifying one
 
 ## Data storage
 
-Task definitions are stored in HA's config entry subentries. Runtime state (due dates, completion history, assignee rotation) is stored locally in `.storage/housework`. No external server or database required. Completion history is capped at 500 records.
+Task definitions are stored in HA's config entry subentries. Runtime state (due dates, completion history, assignee rotation) is stored locally in `.storage/chore_planner`. No external server or database required. Completion history is capped at 500 records.
 
 ## License
 

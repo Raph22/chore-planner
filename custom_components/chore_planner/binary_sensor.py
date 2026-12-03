@@ -1,4 +1,4 @@
-"""Binary sensor platform for the Housework integration."""
+"""Binary sensor platform for the Chore Planner integration."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .coordinator import SUBENTRY_TYPE_TASK, HouseworkCoordinator
+from .coordinator import SUBENTRY_TYPE_TASK, ChorePlannerCoordinator
 from .entity import resolve_area_name, task_device_info
 from .models import Task
 from .scheduling import format_frequency
@@ -25,7 +25,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up Housework binary sensors from a config entry."""
+    """Set up Chore Planner binary sensors from a config entry."""
     coordinator = entry.runtime_data.coordinator
 
     known_task_ids: set[str] = set()
@@ -47,7 +47,7 @@ async def async_setup_entry(
             if task_id not in known_task_ids:
                 known_task_ids.add(task_id)
                 async_add_entities(
-                    [HouseworkTaskSensor(coordinator, task, _get_area_name(task_id))],
+                    [ChorePlannerTaskSensor(coordinator, task, _get_area_name(task_id))],
                     config_subentry_id=task_id,
                 )
 
@@ -59,7 +59,7 @@ async def async_setup_entry(
             known_task_ids.add(task_id)
             async_add_entities(
                 [
-                    HouseworkTaskSensor(
+                    ChorePlannerTaskSensor(
                         coordinator, coordinator.data[task_id], _get_area_name(task_id)
                     )
                 ],
@@ -69,22 +69,22 @@ async def async_setup_entry(
     entry.async_on_unload(coordinator.async_add_listener(_async_add_new_entities))
 
 
-class HouseworkTaskSensor(CoordinatorEntity[HouseworkCoordinator], BinarySensorEntity):
-    """Binary sensor for a housework task. On when due or overdue."""
+class ChorePlannerTaskSensor(CoordinatorEntity[ChorePlannerCoordinator], BinarySensorEntity):
+    """Binary sensor for a chore. On when due or overdue."""
 
     _attr_has_entity_name = True
     _attr_translation_key = "task_due"
 
     def __init__(
         self,
-        coordinator: HouseworkCoordinator,
+        coordinator: ChorePlannerCoordinator,
         task: Task,
         suggested_area: str | None = None,
     ) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator, context=task.id)
         self._task_id = task.id
-        self._attr_unique_id = f"housework_{task.id}_due"
+        self._attr_unique_id = f"chore_planner_{task.id}_due"
         self._attr_device_info = task_device_info(task, suggested_area)
 
     @property

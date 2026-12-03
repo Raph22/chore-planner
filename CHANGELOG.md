@@ -6,11 +6,12 @@ Requires Home Assistant 2026.10.1 or newer, matching the version used by the
 regression suite. This release targets new installations using the current
 Home Assistant APIs and validation library.
 
+- Rename the integration to Chore Planner and use the `chore_planner` domain.
 - Restore all task actions on Home Assistant 2026.10 with the current ServiceCall API.
 - Resolve task targets through entity registry links, including next-due sensors.
 - Process each task once for device, area, label and overlapping entity targets.
 - Validate all targets and reassignment choices before modifying a batch.
-- Ignore global Housework hub entities reached indirectly by task labels or areas.
+- Ignore global Chore Planner hub entities reached indirectly by task labels or areas.
 - Advance schedules correctly when several skip actions run without a refresh between them.
 - Reject invalid frequency intervals and blank task names.
 - Share completion behavior between actions and buttons; preserve assignment rotation during rapid completions.

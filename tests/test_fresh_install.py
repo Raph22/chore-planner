@@ -5,7 +5,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from custom_components.housework.const import DOMAIN
+from custom_components.chore_planner.const import DOMAIN
 
 
 async def install_from_user_flow(hass):
@@ -27,7 +27,8 @@ async def test_fresh_user_flow_loads_hub_and_actions(hass, hass_storage):
     assert hass.config_entries.async_entries(DOMAIN) == []
     entry = await install_from_user_flow(hass)
 
-    assert entry.title == "Housework"
+    assert entry.title == "Chore Planner"
+    assert entry.domain == "chore_planner"
     assert entry.unique_id == DOMAIN
     assert entry.data == {}
     assert entry.subentries == {}
@@ -43,8 +44,11 @@ async def test_fresh_user_flow_loads_hub_and_actions(hass, hass_storage):
         "reopen_task",
     }
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-    assert len(entities) == 3
-    assert {entity.domain for entity in entities} == {"calendar", "sensor"}
+    assert {entity.entity_id for entity in entities} == {
+        "calendar.chore_planner_calendar",
+        "sensor.chore_planner_tasks_due_today",
+        "sensor.chore_planner_overdue_tasks",
+    }
 
 
 async def test_fresh_task_ui_completion_survives_reload(hass):
@@ -73,7 +77,7 @@ async def test_fresh_task_ui_completion_survives_reload(hass):
     assert len(er.async_entries_for_config_entry(registry, entry.entry_id)) == 7
     assert entry.subentries[task_id].data["frequency_value"] == 2
     assert entry.runtime_data.coordinator.data[task_id].current_assignee == "person.alice"
-    button_id = registry.async_get_entity_id("button", DOMAIN, f"housework_{task_id}_mark_done")
+    button_id = registry.async_get_entity_id("button", DOMAIN, f"chore_planner_{task_id}_mark_done")
     assert button_id is not None
     await hass.services.async_call("button", "press", {"entity_id": button_id}, blocking=True)
 

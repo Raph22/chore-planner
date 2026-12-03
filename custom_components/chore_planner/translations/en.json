@@ -2,18 +2,18 @@
   "config": {
     "step": {
       "user": {
-        "title": "Set up Housework",
-        "description": "This will set up the Housework integration for managing household chores."
+        "title": "Set up Chore Planner",
+        "description": "This will set up the Chore Planner integration for managing household chores."
       }
     },
     "abort": {
-      "already_configured": "Housework is already configured."
+      "already_configured": "Chore Planner is already configured."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Housework Options",
+        "title": "Chore Planner Options",
         "data": {
           "default_assignment_strategy": "Default assignment strategy",
           "default_priority": "Default priority"
@@ -23,7 +23,7 @@
   },
   "config_subentries": {
     "task": {
-      "title": "Housework task",
+      "title": "Chore Planner task",
       "entry_type": "Task",
       "initiate_flow": {
         "user": "Add task",
@@ -138,7 +138,7 @@
   "services": {
     "add_task": {
       "name": "Add task",
-      "description": "Create a new housework task.",
+      "description": "Create a new chore.",
       "fields": {
         "title": { "name": "Title", "description": "Name of the task." },
         "frequency_type": { "name": "Frequency type", "description": "How often the task repeats." },
@@ -156,7 +156,7 @@
     },
     "complete_task": {
       "name": "Complete task",
-      "description": "Mark a housework task as completed.",
+      "description": "Mark a chore as completed.",
       "fields": {
         "completed_by": { "name": "Completed by", "description": "Person who completed the task." },
         "completed_at": { "name": "Completed at", "description": "When the task was completed." }
@@ -212,13 +212,13 @@
       "mark_done": { "name": "Mark done" }
     },
     "calendar": {
-      "housework": { "name": "Housework" }
+      "chore_planner": { "name": "Calendar" }
     }
   },
   "exceptions": {
     "no_target": { "message": "No target entity specified." },
     "task_not_found": { "message": "Task not found for the specified entity." },
-    "integration_not_found": { "message": "Housework integration not found." },
+    "integration_not_found": { "message": "Chore Planner integration not found." },
     "days_of_week_required": { "message": "Select at least one weekday for this frequency." },
     "assignee_not_allowed": { "message": "Selected assignee is not configured for this task." },
     "invalid_task_configuration": { "message": "The configuration of task '{title}' is invalid. Check its frequency and due date." }

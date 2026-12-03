@@ -1,4 +1,4 @@
-"""Shared task actions for Housework entities and services."""
+"""Shared task actions for Chore Planner entities and services."""
 
 from __future__ import annotations
 
@@ -12,10 +12,10 @@ from homeassistant.exceptions import ServiceValidationError
 
 from .assignment import determine_next_assignee, update_assignment_state
 from .const import DOMAIN, CompletionAction, FrequencyType
-from .coordinator import HouseworkCoordinator
+from .coordinator import ChorePlannerCoordinator
 from .models import CompletionRecord, Task
 from .scheduling import calculate_next_due
-from .store import HouseworkStore
+from .store import ChorePlannerStore
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -31,7 +31,7 @@ class TaskCompletion(NamedTuple):
 
 def prepare_task_completion(
     task: Task,
-    store: HouseworkStore,
+    store: ChorePlannerStore,
     *,
     completed_by: str | None = None,
     completed_at: datetime | str | None = None,
@@ -44,7 +44,7 @@ def prepare_task_completion(
         task,
         **{
             key: runtime[key]
-            for key in ("next_due", "last_completed", "current_assignee")
+            for key in ("next_due", "snoozed_from", "last_completed", "current_assignee")
             if key in runtime
         },
     )
@@ -80,14 +80,15 @@ def prepare_task_completion(
 async def async_apply_task_completion(
     hass: HomeAssistant,
     completion: TaskCompletion,
-    store: HouseworkStore,
-    coordinator: HouseworkCoordinator,
+    store: ChorePlannerStore,
+    coordinator: ChorePlannerCoordinator,
 ) -> None:
     """Apply one validated completion, preserving history, rotation and event."""
     task, completed_by, completed_at_str, next_due = completion
     runtime_updates = {
         "last_completed": completed_at_str,
         "next_due": next_due,
+        "snoozed_from": None,
         "current_assignee": task.current_assignee,
     }
     await store.async_add_history(
@@ -107,7 +108,7 @@ async def async_apply_task_completion(
     await store.async_update_runtime_state(task.id, runtime_updates)
     await coordinator.async_request_refresh()
     hass.bus.async_fire(
-        "housework_task_completed",
+        "chore_planner_task_completed",
         {
             "task_id": task.id,
             "title": task.title,
@@ -121,8 +122,8 @@ async def async_apply_task_completion(
 async def async_complete_task(
     hass: HomeAssistant,
     task: Task,
-    store: HouseworkStore,
-    coordinator: HouseworkCoordinator,
+    store: ChorePlannerStore,
+    coordinator: ChorePlannerCoordinator,
     *,
     completed_by: str | None = None,
     completed_at: datetime | str | None = None,

@@ -1,4 +1,4 @@
-"""Config flow for the Housework integration."""
+"""Config flow for the Chore Planner integration."""
 
 from __future__ import annotations
 
@@ -155,8 +155,8 @@ def _validate_task_data(data: dict[str, Any]) -> str | None:
     return None
 
 
-class HouseworkConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Handle a config flow for Housework."""
+class ChorePlannerConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Handle a config flow for Chore Planner."""
 
     VERSION = 1
 
@@ -167,7 +167,7 @@ class HouseworkConfigFlow(ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             return self.async_create_entry(
-                title="Housework",
+                title="Chore Planner",
                 data={},
             )
 
@@ -177,7 +177,7 @@ class HouseworkConfigFlow(ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         """Return the options flow handler."""
-        return HouseworkOptionsFlow()
+        return ChorePlannerOptionsFlow()
 
     @classmethod
     @callback
@@ -188,8 +188,8 @@ class HouseworkConfigFlow(ConfigFlow, domain=DOMAIN):
         return {"task": TaskSubentryFlowHandler}
 
 
-class HouseworkOptionsFlow(OptionsFlow):
-    """Handle options for Housework."""
+class ChorePlannerOptionsFlow(OptionsFlow):
+    """Handle options for Chore Planner."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Manage the options."""
@@ -235,7 +235,7 @@ class HouseworkOptionsFlow(OptionsFlow):
 
 
 class TaskSubentryFlowHandler(ConfigSubentryFlow):
-    """Handle subentry flow for adding/editing a housework task."""
+    """Handle subentry flow for adding/editing a chore."""
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Handle adding a new task."""
@@ -288,7 +288,7 @@ class TaskSubentryFlowHandler(ConfigSubentryFlow):
                 # An entered date reopens a once task even when it matches its
                 # original config date, which is absent from the completed form.
                 await runtime_data.store.async_update_runtime_state(
-                    subentry.subentry_id, {"next_due": data["next_due"]}
+                    subentry.subentry_id, {"next_due": data["next_due"], "snoozed_from": None}
                 )
             result = self.async_update_and_abort(
                 self._get_entry(),
@@ -305,7 +305,8 @@ class TaskSubentryFlowHandler(ConfigSubentryFlow):
         runtime_data = getattr(entry, "runtime_data", None)
         if runtime_data is not None:
             runtime_state = runtime_data.store.get_runtime_state(subentry.subentry_id)
-            if "next_due" in runtime_state:
+            # Keep the configured date in the form while a fixed occurrence is snoozed.
+            if "next_due" in runtime_state and not runtime_state.get("snoozed_from"):
                 defaults["next_due"] = runtime_state["next_due"]
 
         return self.async_show_form(

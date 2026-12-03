@@ -50,9 +50,9 @@ def calculate_next_due(
         else:
             return today
     else:
-        # Fixed: from the previous next_due, advancing forward
-        if task.next_due:
-            base = date.fromisoformat(task.next_due)
+        scheduled_due = task.snoozed_from or task.next_due
+        if scheduled_due:
+            base = date.fromisoformat(scheduled_due)
         elif last_completed:
             completed_at = dt_util.parse_datetime(last_completed)
             if completed_at is None:
@@ -76,18 +76,19 @@ def calculate_next_due_after_skip(
 ) -> date | None:
     """Calculate the next due date when a task is skipped.
 
-    Unlike complete, skip advances from the current next_due date
-    rather than from last_completed, regardless of scheduling mode.
+    Skip advances from the current occurrence's scheduled date.
+    Rolling tasks use the current due date, including any snooze.
     """
     today = reference_date or _ha_today()
 
     if task.frequency_type == FrequencyType.ONCE:
         return None
 
-    if not task.next_due:
+    scheduled_due = task.snoozed_from or task.next_due
+    if not scheduled_due:
         return today + timedelta(days=1)
 
-    current_due = date.fromisoformat(task.next_due)
+    current_due = date.fromisoformat(scheduled_due)
     next_due = advance_one_period(current_due, task)
     if next_due <= today:
         next_due = fast_forward_to(next_due, task, today + timedelta(days=1))

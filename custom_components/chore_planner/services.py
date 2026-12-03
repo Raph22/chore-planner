@@ -1,4 +1,4 @@
-"""Service handlers for the Housework integration."""
+"""Service handlers for the Chore Planner integration."""
 
 from __future__ import annotations
 
@@ -25,11 +25,12 @@ from .const import (
     SCHEDULING_MODES,
     CompletionAction,
     FrequencyType,
+    SchedulingMode,
 )
-from .coordinator import SUBENTRY_TYPE_TASK, HouseworkCoordinator
+from .coordinator import SUBENTRY_TYPE_TASK, ChorePlannerCoordinator
 from .models import CompletionRecord, Task
 from .scheduling import calculate_initial_due, calculate_next_due_after_skip
-from .store import HouseworkStore
+from .store import ChorePlannerStore
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -182,8 +183,8 @@ class _TaskTarget(NamedTuple):
     """A validated task and the integration instance that owns it."""
 
     task: Task
-    store: HouseworkStore
-    coordinator: HouseworkCoordinator
+    store: ChorePlannerStore
+    coordinator: ChorePlannerCoordinator
     entry: ConfigEntry
 
 
@@ -212,7 +213,7 @@ async def _async_resolve_tasks(hass: HomeAssistant, call: ServiceCall) -> list[_
                     translation_key="task_not_found",
                 )
             # Rooms, devices and labels can also contain unrelated integrations
-            # or global Housework entities (calendar and counters).
+            # or global Chore Planner entities (calendar and counters).
             continue
         targets[(entry.entry_id, task.id)] = _TaskTarget(task, store, coordinator, entry)
     if not targets:
@@ -235,7 +236,7 @@ def _validate_day_of_week_frequency(data: dict) -> None:
 
 
 async def async_setup_services(hass: HomeAssistant) -> None:
-    """Set up Housework services."""
+    """Set up Chore Planner services."""
     if hass.services.has_service(DOMAIN, SERVICE_ADD_TASK):
         return
 
@@ -342,10 +343,12 @@ async def async_setup_services(hass: HomeAssistant) -> None:
                     action=CompletionAction.SKIPPED,
                 )
             )
-            await store.async_update_runtime_state(task.id, {"next_due": next_due_str})
+            await store.async_update_runtime_state(
+                task.id, {"next_due": next_due_str, "snoozed_from": None}
+            )
             await coordinator.async_request_refresh()
             hass.bus.async_fire(
-                "housework_task_skipped",
+                "chore_planner_task_skipped",
                 {"task_id": task.id, "title": task.title, "next_due": next_due_str},
             )
             _LOGGER.info("Skipped task: %s", task.title)
@@ -363,10 +366,16 @@ async def async_setup_services(hass: HomeAssistant) -> None:
                     snooze_until=snooze_until,
                 )
             )
-            await store.async_update_runtime_state(task.id, {"next_due": snooze_until})
+            updates: dict[str, str | None] = {"next_due": snooze_until}
+            if (
+                task.scheduling_mode == SchedulingMode.FIXED
+                and task.frequency_type != FrequencyType.ONCE
+            ):
+                updates["snoozed_from"] = task.snoozed_from or task.next_due
+            await store.async_update_runtime_state(task.id, updates)
             await coordinator.async_request_refresh()
             hass.bus.async_fire(
-                "housework_task_snoozed",
+                "chore_planner_task_snoozed",
                 {"task_id": task.id, "title": task.title, "snooze_until": snooze_until},
             )
             _LOGGER.info("Snoozed task: %s until %s", task.title, snooze_until)
@@ -418,7 +427,9 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         targets = await _async_resolve_tasks(hass, call)
         next_due = call.data["next_due"]
         for task, store, coordinator, _entry in targets:
-            await store.async_update_runtime_state(task.id, {"next_due": next_due})
+            await store.async_update_runtime_state(
+                task.id, {"next_due": next_due, "snoozed_from": None}
+            )
             await coordinator.async_request_refresh()
             _LOGGER.info("Reopened task: %s, due %s", task.title, next_due)
 
@@ -444,7 +455,7 @@ async def async_setup_services(hass: HomeAssistant) -> None:
 
 
 async def async_unload_services(hass: HomeAssistant) -> None:
-    """Unload Housework services."""
+    """Unload Chore Planner services."""
     for service in (
         SERVICE_ADD_TASK,
         SERVICE_COMPLETE_TASK,

@@ -99,7 +99,7 @@ add_task:
 complete_task:
   target:
     entity:
-      integration: housework
+      integration: chore_planner
       domain: binary_sensor
   fields:
     completed_by:
@@ -115,13 +115,13 @@ complete_task:
 skip_task:
   target:
     entity:
-      integration: housework
+      integration: chore_planner
       domain: binary_sensor
 
 snooze_task:
   target:
     entity:
-      integration: housework
+      integration: chore_planner
       domain: binary_sensor
   fields:
     snooze_until:
@@ -132,7 +132,7 @@ snooze_task:
 reassign_task:
   target:
     entity:
-      integration: housework
+      integration: chore_planner
       domain: binary_sensor
   fields:
     assignee:
@@ -144,7 +144,7 @@ reassign_task:
 update_task:
   target:
     entity:
-      integration: housework
+      integration: chore_planner
       domain: binary_sensor
   fields:
     title:
@@ -174,13 +174,13 @@ update_task:
 remove_task:
   target:
     entity:
-      integration: housework
+      integration: chore_planner
       domain: binary_sensor
 
 reopen_task:
   target:
     entity:
-      integration: housework
+      integration: chore_planner
       domain: binary_sensor
   fields:
     next_due:

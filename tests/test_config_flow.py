@@ -8,10 +8,10 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.housework import HouseworkRuntimeData
-from custom_components.housework.const import DOMAIN
-from custom_components.housework.coordinator import HouseworkCoordinator
-from custom_components.housework.store import HouseworkStore
+from custom_components.chore_planner import ChorePlannerRuntimeData
+from custom_components.chore_planner.const import DOMAIN
+from custom_components.chore_planner.coordinator import ChorePlannerCoordinator
+from custom_components.chore_planner.store import ChorePlannerStore
 
 
 def schema_field(result: dict, name: str):
@@ -70,13 +70,61 @@ async def test_completed_once_form_does_not_suggest_stale_due(hass: HomeAssistan
             }
         ],
     )
-    store = HouseworkStore(hass)
+    store = ChorePlannerStore(hass)
     await store.async_update_runtime_state(
         "task", {"next_due": None, "last_completed": "2026-10-01T12:00:00+02:00"}
     )
-    entry.runtime_data = HouseworkRuntimeData(store, HouseworkCoordinator(hass, store, entry))
+    entry.runtime_data = ChorePlannerRuntimeData(store, ChorePlannerCoordinator(hass, store, entry))
     result = await entry.start_subentry_reconfigure_flow(hass, "task")
     assert schema_field(result, "next_due").description["suggested_value"] is None
+
+
+@pytest.mark.parametrize("new_due", [None, "2026-10-22"])
+@pytest.mark.parametrize("via_action", [False, True])
+async def test_reconfigure_snoozed_fixed_task(
+    hass: HomeAssistant, new_due: str | None, via_action: bool
+) -> None:
+    entry = task_entry(hass, unique_id=DOMAIN)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    task_data = {
+        "title": "Bins",
+        "frequency_type": "weekly",
+        "scheduling_mode": "fixed",
+        "next_due": "2026-10-19",
+    }
+    if via_action:
+        await hass.services.async_call(DOMAIN, "add_task", task_data, blocking=True)
+    else:
+        result = await hass.config_entries.subentries.async_init(
+            (entry.entry_id, "task"), context={"source": SOURCE_USER}
+        )
+        result = await hass.config_entries.subentries.async_configure(result["flow_id"], task_data)
+        assert result["type"] == FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    task_id = next(iter(entry.subentries))
+    due_id = er.async_get(hass).async_get_entity_id(
+        "binary_sensor", DOMAIN, f"chore_planner_{task_id}_due"
+    )
+    await hass.services.async_call(
+        DOMAIN,
+        "snooze_task",
+        {"entity_id": due_id, "snooze_until": "2026-10-21"},
+        blocking=True,
+    )
+
+    result = await entry.start_subentry_reconfigure_flow(hass, task_id)
+    assert schema_field(result, "next_due").description["suggested_value"] == "2026-10-19"
+    user_input = {**task_data, "title": "Take out bins"}
+    if new_due is not None:
+        user_input["next_due"] = new_due
+    result = await hass.config_entries.subentries.async_configure(result["flow_id"], user_input)
+    assert result["type"] == FlowResultType.ABORT
+    await hass.async_block_till_done()
+
+    task = entry.runtime_data.coordinator.data[task_id]
+    assert task.next_due == (new_due or "2026-10-21")
+    assert task.snoozed_from == ("2026-10-19" if new_due is None else None)
 
 
 @pytest.mark.parametrize("title", ["", "   ", "\n\t"])
@@ -192,7 +240,7 @@ async def completed_once_from_flow(hass: HomeAssistant):
     await hass.async_block_till_done()
     task_id = next(iter(entry.subentries))
     registry = er.async_get(hass)
-    button_id = registry.async_get_entity_id("button", DOMAIN, f"housework_{task_id}_mark_done")
+    button_id = registry.async_get_entity_id("button", DOMAIN, f"chore_planner_{task_id}_mark_done")
     await hass.services.async_call("button", "press", {"entity_id": button_id}, blocking=True)
     assert entry.runtime_data.store.get_runtime_state(task_id)["next_due"] is None
     return entry, task_id, due
@@ -219,7 +267,7 @@ async def test_completed_once_reopens_when_original_date_is_explicit(
     assert entry.runtime_data.store.get_runtime_state(task_id)["next_due"] == due
     assert entry.runtime_data.coordinator.data[task_id].next_due == due
     due_id = er.async_get(hass).async_get_entity_id(
-        "binary_sensor", DOMAIN, f"housework_{task_id}_due"
+        "binary_sensor", DOMAIN, f"chore_planner_{task_id}_due"
     )
     assert hass.states.get(due_id).state == "on"
     assert len(entry.runtime_data.store.get_history(task_id)) == 1

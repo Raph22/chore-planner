@@ -1,4 +1,4 @@
-"""Shared Home Assistant fixtures for Housework regression tests."""
+"""Shared Home Assistant fixtures for Chore Planner regression tests."""
 
 import pytest
 
@@ -7,6 +7,6 @@ import custom_components
 
 
 @pytest.fixture(autouse=True)
-def enable_housework_custom_integration(enable_custom_integrations):
+def enable_chore_planner_custom_integration(enable_custom_integrations):
     """Allow Home Assistant to load the integration from this repository."""
     yield custom_components

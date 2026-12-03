@@ -1,10 +1,10 @@
-# Housework stabilization design
+# Chore Planner stabilization design
 
 The user approved the stabilization scope from the 13 October audit with “Ok go”. This change fixes the existing integration rather than introducing new product features.
 
 The user subsequently clarified that there are zero active installations. Target fresh installation on HA 2026.10.1 with its current APIs, direct probatio validation and Python 3.14. There is no migration or previous-version compatibility requirement. Runtime persistence, reload correctness and validation remain necessary for normal use of a new installation.
 
-Use config subentries and runtime storage. Repair service targeting before mutating state: validate Housework entities through the entity registry, resolve complete unique IDs, deduplicate task IDs, and reject explicitly invalid targets before processing a batch. Use Home Assistant's current service helper API. Share completion behavior between the service and button to prevent divergent fixes.
+Use config subentries and runtime storage. Repair service targeting before mutating state: validate Chore Planner entities through the entity registry, resolve complete unique IDs, deduplicate task IDs, and reject explicitly invalid targets before processing a batch. Use Home Assistant's current service helper API. Share completion behavior between the service and button to prevent divergent fixes.
 
 Calculate completion dates in the configured HA timezone. Completing or skipping a recurring occurrence must leave the next occurrence strictly in the future while preserving fixed cadence. Scheduling intervals must be positive. A completed or skipped one-time task must stay inactive during unrelated reconfiguration, unless explicitly reopened or converted to a recurring frequency.
 

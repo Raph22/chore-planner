@@ -1,4 +1,4 @@
-"""Regression tests for Housework actions on current Home Assistant."""
+"""Regression tests for Chore Planner actions on current Home Assistant."""
 
 from copy import deepcopy
 from types import SimpleNamespace
@@ -9,16 +9,16 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.selector import NumberSelector
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.housework import HouseworkRuntimeData
-from custom_components.housework.button import HouseworkMarkDoneButton
-from custom_components.housework.const import DOMAIN, FrequencyType
-from custom_components.housework.coordinator import HouseworkCoordinator
-from custom_components.housework.services import (
+from custom_components.chore_planner import ChorePlannerRuntimeData
+from custom_components.chore_planner.button import ChorePlannerMarkDoneButton
+from custom_components.chore_planner.const import DOMAIN, FrequencyType
+from custom_components.chore_planner.coordinator import ChorePlannerCoordinator
+from custom_components.chore_planner.services import (
     ADD_TASK_SCHEMA,
     UPDATE_TASK_SCHEMA,
     async_setup_services,
 )
-from custom_components.housework.store import HouseworkStore
+from custom_components.chore_planner.store import ChorePlannerStore
 
 ENTITY_TYPES = (
     ("binary_sensor", "due"),
@@ -38,13 +38,15 @@ ACTION_DATA = {
 
 
 @pytest.fixture
-async def housework_runtime(hass, entity_registry, device_registry, area_registry, label_registry):
+async def chore_planner_runtime(
+    hass, entity_registry, device_registry, area_registry, label_registry
+):
     """Create real tasks, storage, coordinator and linked registry entities."""
     area = area_registry.async_create("Kitchen")
-    label = label_registry.async_create("Housework")
+    label = label_registry.async_create("Chore Planner")
     coordinators = []
 
-    async def make_entry(entry_id="housework-entry", task_ids=("task-a", "task-b")):
+    async def make_entry(entry_id="chore-planner-entry", task_ids=("task-a", "task-b")):
         entry = MockConfigEntry(
             domain=DOMAIN,
             entry_id=entry_id,
@@ -66,11 +68,11 @@ async def housework_runtime(hass, entity_registry, device_registry, area_registr
             ],
         )
         entry.add_to_hass(hass)
-        store = HouseworkStore(hass)
-        coordinator = HouseworkCoordinator(hass, store, entry)
+        store = ChorePlannerStore(hass)
+        coordinator = ChorePlannerCoordinator(hass, store, entry)
         coordinators.append(coordinator)
         await coordinator.async_refresh()
-        entry.runtime_data = HouseworkRuntimeData(store, coordinator)
+        entry.runtime_data = ChorePlannerRuntimeData(store, coordinator)
         entities = {}
         devices = {}
         for task_id in task_ids:
@@ -85,7 +87,7 @@ async def housework_runtime(hass, entity_registry, device_registry, area_registr
                 entity = entity_registry.async_get_or_create(
                     domain,
                     DOMAIN,
-                    f"housework_{task_id}_{suffix}",
+                    f"chore_planner_{task_id}_{suffix}",
                     config_entry=entry,
                     config_subentry_id=task_id,
                     device_id=device.id,
@@ -107,9 +109,9 @@ async def housework_runtime(hass, entity_registry, device_registry, area_registr
 
 @pytest.mark.parametrize("service", ACTION_DATA)
 @pytest.mark.parametrize("suffix", [suffix for _, suffix in ENTITY_TYPES])
-async def test_actions_accept_each_task_entity(hass, housework_runtime, service, suffix):
+async def test_actions_accept_each_task_entity(hass, chore_planner_runtime, service, suffix):
     """Every public action resolves all four task entities on HA 2026.10."""
-    runtime = housework_runtime
+    runtime = chore_planner_runtime
     await hass.services.async_call(
         DOMAIN,
         service,
@@ -137,9 +139,9 @@ async def test_actions_accept_each_task_entity(hass, housework_runtime, service,
 
 @pytest.mark.parametrize("service", ["complete_task", "skip_task", "snooze_task", "remove_task"])
 @pytest.mark.parametrize("target", ["device_id", "area_id", "label_id", "entity_id"])
-async def test_targets_act_once_per_task(hass, housework_runtime, service, target):
+async def test_targets_act_once_per_task(hass, chore_planner_runtime, service, target):
     """Device, area and label targeting does not act once for each entity."""
-    runtime = housework_runtime
+    runtime = chore_planner_runtime
     selection = {
         "device_id": runtime.devices["task-a"].id,
         "area_id": runtime.area.id,
@@ -165,10 +167,10 @@ async def test_targets_act_once_per_task(hass, housework_runtime, service, targe
                 }
 
 
-async def test_rapid_skips_advance_each_occurrence(hass, housework_runtime, freezer):
+async def test_rapid_skips_advance_each_occurrence(hass, chore_planner_runtime, freezer):
     """Blocking calls must use the current due date even when refresh is delayed."""
     freezer.move_to("2026-10-13T10:00:00+00:00")
-    runtime = housework_runtime
+    runtime = chore_planner_runtime
     await runtime.store.async_update_runtime_state("task-a", {"next_due": "2026-10-23"})
     await runtime.coordinator.async_refresh()
     for expected_due in ("2026-10-24", "2026-10-25", "2026-10-26"):
@@ -184,12 +186,12 @@ async def test_rapid_skips_advance_each_occurrence(hass, housework_runtime, free
 
 async def test_skip_immediately_after_snooze_uses_snoozed_date(
     hass,
-    housework_runtime,
+    chore_planner_runtime,
     freezer,
 ):
     """A snooze during the refresh cooldown must be visible to the next action."""
     freezer.move_to("2026-10-13T10:00:00+00:00")
-    runtime = housework_runtime
+    runtime = chore_planner_runtime
     target = {"entity_id": runtime.entities[("task-a", "due")]}
     # The first action starts the coordinator's refresh cooldown.
     await hass.services.async_call(
@@ -213,18 +215,18 @@ async def test_skip_immediately_after_snooze_uses_snoozed_date(
 @pytest.mark.parametrize("invalid_case", ["invalid_interval", "date_overflow"])
 async def test_invalid_schedule_rejects_whole_batch_before_mutation(
     hass,
-    housework_runtime,
+    chore_planner_runtime,
     service,
     invalid_case,
 ):
     """An invalid interval or overflowing date must not consume earlier tasks."""
-    runtime = housework_runtime
+    runtime = chore_planner_runtime
     await _set_invalid_schedule(hass, runtime, invalid_case)
     state_before = deepcopy(runtime.store.get_all_runtime_state())
     assignment_before = deepcopy(runtime.store.get_all_assignment_state())
     events = []
-    hass.bus.async_listen("housework_task_completed", events.append)
-    hass.bus.async_listen("housework_task_skipped", events.append)
+    hass.bus.async_listen("chore_planner_task_completed", events.append)
+    hass.bus.async_listen("chore_planner_task_skipped", events.append)
     with pytest.raises(Exception) as raised:
         await hass.services.async_call(
             DOMAIN,
@@ -250,13 +252,13 @@ async def test_invalid_schedule_rejects_whole_batch_before_mutation(
 @pytest.mark.parametrize("invalid_case", ["invalid_interval", "date_overflow"])
 async def test_button_invalid_schedule_has_clear_error_without_mutation(
     hass,
-    housework_runtime,
+    chore_planner_runtime,
     invalid_case,
 ):
-    runtime = housework_runtime
+    runtime = chore_planner_runtime
     await _set_invalid_schedule(hass, runtime, invalid_case)
     state_before = deepcopy(runtime.store.get_all_runtime_state())
-    button = HouseworkMarkDoneButton(runtime.coordinator, runtime.coordinator.data["task-b"])
+    button = ChorePlannerMarkDoneButton(runtime.coordinator, runtime.coordinator.data["task-b"])
     button.hass = hass
     with pytest.raises(ServiceValidationError) as raised:
         await button.async_press()
@@ -267,9 +269,9 @@ async def test_button_invalid_schedule_has_clear_error_without_mutation(
 
 
 @pytest.mark.parametrize("service", ["remove_task", "snooze_task"])
-async def test_invalid_interval_can_be_managed(hass, housework_runtime, service):
+async def test_invalid_interval_can_be_managed(hass, chore_planner_runtime, service):
     """Users can remove or postpone a task with an invalid interval."""
-    runtime = housework_runtime
+    runtime = chore_planner_runtime
     await _set_invalid_schedule(hass, runtime, "invalid_interval")
     await hass.services.async_call(
         DOMAIN,
@@ -303,10 +305,10 @@ async def _set_invalid_schedule(hass, runtime, invalid_case):
 
 async def test_registry_relationship_resolves_task_without_unique_id_parsing(
     hass,
-    housework_runtime,
+    chore_planner_runtime,
     entity_registry,
 ):
-    runtime = housework_runtime
+    runtime = chore_planner_runtime
     entity = entity_registry.async_get_or_create(
         "sensor",
         DOMAIN,
@@ -323,9 +325,9 @@ async def test_registry_relationship_resolves_task_without_unique_id_parsing(
     assert runtime.store.get_runtime_state("task-a")["next_due"] == "2026-11-01"
 
 
-async def test_target_resolves_correct_config_entry(hass, housework_runtime):
-    runtime = housework_runtime
-    second = await runtime.make_entry("second-housework", ("task-second",))
+async def test_target_resolves_correct_config_entry(hass, chore_planner_runtime):
+    runtime = chore_planner_runtime
+    second = await runtime.make_entry("second-chore-planner", ("task-second",))
     await hass.services.async_call(
         DOMAIN,
         "complete_task",
@@ -339,11 +341,11 @@ async def test_target_resolves_correct_config_entry(hass, housework_runtime):
 @pytest.mark.parametrize("target", ["area_id", "label_id"])
 async def test_indirect_targets_ignore_foreign_entities(
     hass,
-    housework_runtime,
+    chore_planner_runtime,
     entity_registry,
     target,
 ):
-    runtime = housework_runtime
+    runtime = chore_planner_runtime
     other = MockConfigEntry(domain="other")
     other.add_to_hass(hass)
     entity = entity_registry.async_get_or_create(
@@ -370,19 +372,19 @@ async def test_indirect_targets_ignore_foreign_entities(
 
 @pytest.mark.parametrize("target", ["area_id", "label_id"])
 @pytest.mark.parametrize("entity_domain", ["calendar", "sensor"])
-async def test_indirect_targets_ignore_global_housework_entities(
+async def test_indirect_targets_ignore_global_chore_planner_entities(
     hass,
-    housework_runtime,
+    chore_planner_runtime,
     entity_registry,
     target,
     entity_domain,
 ):
     """The shared calendar and counters are not tasks in an area/label batch."""
-    runtime = housework_runtime
+    runtime = chore_planner_runtime
     global_entity = entity_registry.async_get_or_create(
         entity_domain,
         DOMAIN,
-        "housework-global",
+        "chore-planner-global",
         config_entry=runtime.entry,
     )
     entity_registry.async_update_entity(
@@ -396,16 +398,16 @@ async def test_indirect_targets_ignore_global_housework_entities(
     assert len(runtime.store.get_history("task-b")) == 1
 
 
-async def test_explicit_global_housework_entity_rejects_batch(
+async def test_explicit_global_chore_planner_entity_rejects_batch(
     hass,
-    housework_runtime,
+    chore_planner_runtime,
     entity_registry,
 ):
-    runtime = housework_runtime
+    runtime = chore_planner_runtime
     global_entity = entity_registry.async_get_or_create(
         "calendar",
         DOMAIN,
-        "housework-global",
+        "chore-planner-global",
         config_entry=runtime.entry,
     )
     with pytest.raises(ServiceValidationError):
@@ -418,9 +420,9 @@ async def test_explicit_global_housework_entity_rejects_batch(
     assert runtime.store.get_history() == []
 
 
-async def test_indirect_invalid_task_rejects_batch(hass, housework_runtime):
+async def test_indirect_invalid_task_rejects_batch(hass, chore_planner_runtime):
     """A task registry entry without a loaded task must remain a validation error."""
-    runtime = housework_runtime
+    runtime = chore_planner_runtime
     del runtime.coordinator.data["task-b"]
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(
@@ -435,13 +437,13 @@ async def test_indirect_invalid_task_rejects_batch(hass, housework_runtime):
 @pytest.mark.parametrize("service", ACTION_DATA)
 async def test_invalid_explicit_batch_does_not_mutate_tasks(
     hass,
-    housework_runtime,
+    chore_planner_runtime,
     entity_registry,
     service,
 ):
     """An explicit foreign target must reject the whole batch before changes."""
-    runtime = housework_runtime
-    foreign = entity_registry.async_get_or_create("sensor", "other", "housework_task-a_due")
+    runtime = chore_planner_runtime
+    foreign = entity_registry.async_get_or_create("sensor", "other", "chore_planner_task-a_due")
     state_before = deepcopy(runtime.store.get_all_runtime_state())
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(
@@ -459,8 +461,8 @@ async def test_invalid_explicit_batch_does_not_mutate_tasks(
     assert runtime.entry.subentries["task-a"].title == "task-a"
 
 
-async def test_batch_reassign_validation_precedes_mutation(hass, housework_runtime):
-    runtime = housework_runtime
+async def test_batch_reassign_validation_precedes_mutation(hass, chore_planner_runtime):
+    runtime = chore_planner_runtime
     subentry = runtime.entry.subentries["task-b"]
     hass.config_entries.async_update_subentry(
         runtime.entry,
@@ -504,7 +506,7 @@ def test_add_schema_accepts_integral_frequency(frequency):
 @pytest.mark.parametrize("frequency", [1, 365])
 async def test_add_action_accepts_frequency_from_real_number_selector(
     hass,
-    housework_runtime,
+    chore_planner_runtime,
     frequency,
 ):
     """HA action forms send integral frequencies as floats through NumberSelector."""
@@ -518,7 +520,7 @@ async def test_add_action_accepts_frequency_from_real_number_selector(
     )
     task = next(
         subentry
-        for subentry in housework_runtime.entry.subentries.values()
+        for subentry in chore_planner_runtime.entry.subentries.values()
         if subentry.title == "From action form"
     )
     assert task.data["frequency_value"] == frequency
@@ -544,17 +546,17 @@ def test_task_schemas_trim_title(schema):
 
 
 @pytest.mark.parametrize("data", [{}, {"entity_id": "sensor.missing"}, {"area_id": "missing"}])
-async def test_missing_target_rejects_without_mutation(hass, housework_runtime, data):
+async def test_missing_target_rejects_without_mutation(hass, chore_planner_runtime, data):
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call(DOMAIN, "complete_task", data, blocking=True)
-    assert housework_runtime.store.get_history() == []
+    assert chore_planner_runtime.store.get_history() == []
 
 
 @pytest.mark.parametrize("via_button", [False, True])
-async def test_rapid_completions_use_current_assignment(hass, housework_runtime, via_button):
+async def test_rapid_completions_use_current_assignment(hass, chore_planner_runtime, via_button):
     """Coordinator refresh debouncing must not repeat a stale assignee."""
-    runtime = housework_runtime
-    button = HouseworkMarkDoneButton(runtime.coordinator, runtime.coordinator.data["task-a"])
+    runtime = chore_planner_runtime
+    button = ChorePlannerMarkDoneButton(runtime.coordinator, runtime.coordinator.data["task-a"])
     button.hass = hass
     for _ in range(3):
         if via_button:
@@ -574,8 +576,10 @@ async def test_rapid_completions_use_current_assignment(hass, housework_runtime,
 
 
 @pytest.mark.parametrize("via_button", [False, True])
-async def test_completed_once_task_cannot_be_completed_twice(hass, housework_runtime, via_button):
-    runtime = housework_runtime
+async def test_completed_once_task_cannot_be_completed_twice(
+    hass, chore_planner_runtime, via_button
+):
+    runtime = chore_planner_runtime
     subentry = runtime.entry.subentries["task-a"]
     hass.config_entries.async_update_subentry(
         runtime.entry,
@@ -583,7 +587,7 @@ async def test_completed_once_task_cannot_be_completed_twice(hass, housework_run
         data={**subentry.data, "frequency_type": FrequencyType.ONCE},
     )
     await runtime.coordinator.async_refresh()
-    button = HouseworkMarkDoneButton(runtime.coordinator, runtime.coordinator.data["task-a"])
+    button = ChorePlannerMarkDoneButton(runtime.coordinator, runtime.coordinator.data["task-a"])
     button.hass = hass
     for _ in range(2):
         if via_button:
@@ -599,11 +603,11 @@ async def test_completed_once_task_cannot_be_completed_twice(hass, housework_run
     assert runtime.store.get_assignment_state("task-a")["completion_counts"] == {"person.alice": 1}
 
 
-async def test_completion_preserves_event_and_assignment(hass, housework_runtime):
-    runtime = housework_runtime
+async def test_completion_preserves_event_and_assignment(hass, chore_planner_runtime):
+    runtime = chore_planner_runtime
     events = []
-    hass.bus.async_listen("housework_task_completed", events.append)
-    button = HouseworkMarkDoneButton(runtime.coordinator, runtime.coordinator.data["task-a"])
+    hass.bus.async_listen("chore_planner_task_completed", events.append)
+    button = ChorePlannerMarkDoneButton(runtime.coordinator, runtime.coordinator.data["task-a"])
     button.hass = hass
     await button.async_press()
     await hass.async_block_till_done()

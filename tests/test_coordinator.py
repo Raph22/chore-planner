@@ -7,13 +7,13 @@ import pytest
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.housework.const import DOMAIN, FrequencyType, SchedulingMode
-from custom_components.housework.coordinator import (
-    HouseworkCoordinator,
+from custom_components.chore_planner.const import DOMAIN, FrequencyType, SchedulingMode
+from custom_components.chore_planner.coordinator import (
+    ChorePlannerCoordinator,
     _resolve_reconfigured_next_due,
     _scheduling_signature,
 )
-from custom_components.housework.store import HouseworkStore
+from custom_components.chore_planner.store import ChorePlannerStore
 
 
 @pytest.mark.parametrize("completed_at", ["2026-10-12T12:00:00+00:00", None])
@@ -103,8 +103,8 @@ async def test_coordinator_persists_terminal_once_state_after_reconfigure(hass, 
         ],
     )
     entry.add_to_hass(hass)
-    store = HouseworkStore(hass)
-    coordinator = HouseworkCoordinator(hass, store, entry)
+    store = ChorePlannerStore(hass)
+    coordinator = ChorePlannerCoordinator(hass, store, entry)
     try:
         tasks = await coordinator._async_update_data()
         assert tasks["oven"].next_due == "2026-10-12"

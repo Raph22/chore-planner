@@ -4,9 +4,9 @@ from datetime import date
 
 import pytest
 
-from custom_components.housework.const import FrequencyType, SchedulingMode
-from custom_components.housework.models import Task
-from custom_components.housework.scheduling import (
+from custom_components.chore_planner.const import FrequencyType, SchedulingMode
+from custom_components.chore_planner.models import Task
+from custom_components.chore_planner.scheduling import (
     advance_one_period,
     calculate_initial_due,
     calculate_next_due,

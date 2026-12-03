@@ -1,4 +1,4 @@
-"""Sensor platform for the Housework integration."""
+"""Sensor platform for the Chore Planner integration."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .coordinator import SUBENTRY_TYPE_TASK, HouseworkCoordinator
+from .coordinator import SUBENTRY_TYPE_TASK, ChorePlannerCoordinator
 from .entity import hub_device_info, task_device_info
 from .models import Task
 
@@ -21,14 +21,14 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up Housework sensors from a config entry."""
+    """Set up Chore Planner sensors from a config entry."""
     coordinator = entry.runtime_data.coordinator
 
     # Global hub sensors
     async_add_entities(
         [
-            HouseworkDueTodaySensor(coordinator),
-            HouseworkOverdueSensor(coordinator),
+            ChorePlannerDueTodaySensor(coordinator),
+            ChorePlannerOverdueSensor(coordinator),
         ]
     )
 
@@ -45,7 +45,7 @@ async def async_setup_entry(
             if task_id not in known_task_ids:
                 known_task_ids.add(task_id)
                 async_add_entities(
-                    [HouseworkNextDueSensor(coordinator, task)],
+                    [ChorePlannerNextDueSensor(coordinator, task)],
                     config_subentry_id=task_id,
                 )
 
@@ -56,7 +56,7 @@ async def async_setup_entry(
         if coordinator.data and task_id in coordinator.data:
             known_task_ids.add(task_id)
             async_add_entities(
-                [HouseworkNextDueSensor(coordinator, coordinator.data[task_id])],
+                [ChorePlannerNextDueSensor(coordinator, coordinator.data[task_id])],
                 config_subentry_id=task_id,
             )
 
@@ -66,7 +66,7 @@ async def async_setup_entry(
 # --- Per-task sensor ---
 
 
-class HouseworkNextDueSensor(CoordinatorEntity[HouseworkCoordinator], SensorEntity):
+class ChorePlannerNextDueSensor(CoordinatorEntity[ChorePlannerCoordinator], SensorEntity):
     """Sensor showing the next due date for a task."""
 
     _attr_has_entity_name = True
@@ -74,11 +74,11 @@ class HouseworkNextDueSensor(CoordinatorEntity[HouseworkCoordinator], SensorEnti
     _attr_device_class = SensorDeviceClass.DATE
     _attr_icon = "mdi:calendar-clock"
 
-    def __init__(self, coordinator: HouseworkCoordinator, task: Task) -> None:
+    def __init__(self, coordinator: ChorePlannerCoordinator, task: Task) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator, context=task.id)
         self._task_id = task.id
-        self._attr_unique_id = f"housework_{task.id}_next_due"
+        self._attr_unique_id = f"chore_planner_{task.id}_next_due"
         self._attr_device_info = task_device_info(task)
 
     @property
@@ -105,7 +105,7 @@ class HouseworkNextDueSensor(CoordinatorEntity[HouseworkCoordinator], SensorEnti
 # --- Global hub sensors ---
 
 
-class HouseworkDueTodaySensor(CoordinatorEntity[HouseworkCoordinator], SensorEntity):
+class ChorePlannerDueTodaySensor(CoordinatorEntity[ChorePlannerCoordinator], SensorEntity):
     """Sensor showing count of tasks due today (not overdue)."""
 
     _attr_has_entity_name = True
@@ -113,10 +113,10 @@ class HouseworkDueTodaySensor(CoordinatorEntity[HouseworkCoordinator], SensorEnt
     _attr_icon = "mdi:calendar-today"
     _attr_native_unit_of_measurement = "tasks"
 
-    def __init__(self, coordinator: HouseworkCoordinator) -> None:
+    def __init__(self, coordinator: ChorePlannerCoordinator) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator)
-        self._attr_unique_id = "housework_tasks_due_today"
+        self._attr_unique_id = "chore_planner_tasks_due_today"
         self._attr_device_info = hub_device_info()
 
     @property
@@ -149,7 +149,7 @@ class HouseworkDueTodaySensor(CoordinatorEntity[HouseworkCoordinator], SensorEnt
             return None
 
 
-class HouseworkOverdueSensor(CoordinatorEntity[HouseworkCoordinator], SensorEntity):
+class ChorePlannerOverdueSensor(CoordinatorEntity[ChorePlannerCoordinator], SensorEntity):
     """Sensor showing count of overdue tasks."""
 
     _attr_has_entity_name = True
@@ -157,10 +157,10 @@ class HouseworkOverdueSensor(CoordinatorEntity[HouseworkCoordinator], SensorEnti
     _attr_icon = "mdi:calendar-alert"
     _attr_native_unit_of_measurement = "tasks"
 
-    def __init__(self, coordinator: HouseworkCoordinator) -> None:
+    def __init__(self, coordinator: ChorePlannerCoordinator) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator)
-        self._attr_unique_id = "housework_overdue_tasks"
+        self._attr_unique_id = "chore_planner_overdue_tasks"
         self._attr_device_info = hub_device_info()
 
     @property
